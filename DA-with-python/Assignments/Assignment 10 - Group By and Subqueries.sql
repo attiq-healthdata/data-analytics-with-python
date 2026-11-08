@@ -18,6 +18,18 @@
 -- ============================================================
 
 -- Write your query below:
+SELECT
+    COUNT(*) AS order_line,
+
+    SUM(quantity) AS quantity_sold,
+
+    CAST(AVG(list_price) AS DECIMAL(10,2)) AS average_price,
+
+    MIN(list_price) AS lowest_price,
+
+    MAX(list_price) AS highest_price
+FROM
+    sales.order_items;
 
 
 
@@ -34,11 +46,39 @@
 
 -- Part a:
 
+SELECT
+    COUNT(*) AS total_rows_count   
+FROM
+    sales.customers;
+
+-- Total rows in sales.customer = 1445
+
 
 -- Part b:
 
+SELECT
+    COUNT(email) AS customers_with_email,
+    COUNT(phone) AS customers_with_phone_numbers
+FROM 
+    sales.customers;
+
+-- Total Customers having an email record are 1445,
+-- Total Customers having a phone number record are 178.
+
+
+
 
 -- Part c:
+SELECT
+    COUNT(*) AS customers_with_phone_null
+FROM
+    sales.customers
+WHERE 
+    phone IS NULL;
+
+-- Total Customers having a null phone number records are 1267.
+
+
 
 
 
@@ -54,12 +94,40 @@
 -- ============================================================
 
 -- Part a:
+SELECT
+    product_id,
+    SUM(quantity) AS total_units_sold
+FROM 
+    sales.order_items
+GROUP BY 
+    product_id
+ORDER BY 
+    total_units_sold DESC;
 
 
 -- Part b:
+SELECT
+    state,
+    COUNT(customer_id) AS total_customers
+FROM
+   sales.customers
+GROUP BY
+   state
+ORDER BY
+   total_customers DESC;
 
 
 -- Part c:
+SELECT
+    staff_id,
+    order_status,
+    COUNT(order_id) AS orders_with_staff_id
+FROM sales.orders
+GROUP BY
+    staff_id,
+    order_status
+ORDER BY
+    staff_id;
 
 
 
@@ -79,12 +147,57 @@
 -- ============================================================
 
 -- Part a:
+SELECT
+    c.category_name,
+    CAST(AVG(p.list_price) AS DECIMAL(10,2)) AS average_list_price 
+    --(To Round average price_list to 2 decimals CAST() function is used)
+FROM 
+    production.products AS p
+INNER JOIN
+     production.categories AS c
+    ON p.category_id = c.category_id
+GROUP BY
+    c.category_name
+ORDER BY
+    c.category_name;
 
 
 -- Part b:
+SELECT
+    b.brand_name,
+    COUNT(p.product_id) AS products_count
+FROM 
+    production.brands AS b
+LEFT JOIN
+     production.products AS p
+ON b.brand_id = p.brand_id
+GROUP BY 
+    b.brand_name
+ORDER BY 
+    products_count DESC;
 
 
 -- Part c:
+SELECT
+    c.customer_id,
+    c.first_name,
+    c.last_name,
+    COUNT(DISTINCT o.order_id) AS order_count,
+    COALESCE(SUM(oi.quantity * oi.list_price * (1 - oi.discount)),0 ) AS total_spent
+FROM 
+    sales.customers AS c
+LEFT JOIN 
+    sales.orders AS o
+    ON c.customer_id = o.customer_id
+LEFT JOIN 
+    sales.order_items AS oi
+    ON o.order_id = oi.order_id
+GROUP BY
+    c.customer_id,
+    c.first_name,
+    c.last_name
+ORDER BY 
+    total_spent DESC;
 
 
 
@@ -102,12 +215,44 @@
 -- ============================================================
 
 -- Part a:
+SELECT
+    model_year,
+    COUNT(*) AS product_count
+FROM 
+    production.products
+GROUP BY 
+    model_year
+HAVING COUNT(*) > 50
+ORDER BY 
+    product_count DESC;
 
 
 -- Part b:
+SELECT
+    customer_id,
+    COUNT(*) AS order_count
+FROM 
+    sales.orders
+GROUP BY 
+    customer_id
+HAVING 
+    COUNT(*) >= 2
+ORDER BY 
+    customer_id;
 
 
 -- Part c:
+SELECT
+    product_id,
+    SUM(quantity) AS total_units_sold
+FROM 
+    sales.order_items
+GROUP BY 
+    product_id
+HAVING 
+    SUM(quantity) > 100
+ORDER BY 
+    total_units_sold DESC;
 
 
 -- Part d (answer as a comment):
@@ -125,6 +270,22 @@
 -- ============================================================
 
 -- Write your query below:
+SELECT
+    o.store_id,
+    SUM(oi.quantity * oi.list_price * (1 - oi.discount)) AS total_revenue
+FROM 
+    sales.orders AS o
+INNER JOIN 
+    sales.order_items AS oi
+    ON o.order_id = oi.order_id
+WHERE 
+    o.order_date >= '20170101'
+  AND o.order_date < '20180101'
+GROUP BY 
+    o.store_id
+HAVING SUM(oi.quantity * oi.list_price * (1 - oi.discount)) > 100000
+ORDER BY 
+    total_revenue DESC;
 
 
 
@@ -141,12 +302,38 @@
 -- ============================================================
 
 -- Part a:
+    SELECT *
+FROM sales.orders
+WHERE customer_id IN
+    (SELECT customer_id
+     FROM sales.customers
+     WHERE city = 'New York');
 
 
 -- Part b:
-
+SELECT
+    product_id,
+    product_name
+FROM 
+    production.products
+WHERE category_id IN
+   (SELECT category_id
+    FROM production.categories
+    WHERE category_name IN
+    ('Electric Bikes',
+        'Cruisers Bicycles'));
 
 -- Part c:
+SELECT
+    first_name,
+    last_name,
+    city
+FROM sales.customers
+WHERE customer_id IN
+(SELECT customer_id
+    FROM sales.orders
+    WHERE customer_id IS NOT NULL);
+
 
 
 
@@ -166,16 +353,70 @@
 --  NOT IN works correctly.
 -- ============================================================
 
--- Part a:
+-- Part a:SELECT
+    product_id,
+    product_name,
+    list_price
+FROM production.products
+WHERE list_price >
+   (SELECT AVG(list_price)
+    FROM production.products)
+
+ORDER BY list_price DESC;
 
 
 -- Part b:
+SELECT
+    product_id,
+    product_name,
+    list_price
+FROM production.products
+WHERE list_price <
+(
+    SELECT AVG(list_price)
+    FROM production.products
+)
+ORDER BY list_price ASC;
+
+SELECT
+    COUNT(*) AS products_below_average
+FROM production.products
+WHERE list_price <
+(
+    SELECT AVG(list_price)
+    FROM production.products
+);
 
 
 -- Part c:
+SELECT
+    customer_id,
+    first_name,
+    last_name,
+    city
+FROM sales.customers
+WHERE customer_id NOT IN
+(
+    SELECT customer_id
+    FROM sales.orders
+    WHERE customer_id IS NOT NULL
+);
+
+
 
 
 -- Part d:
+SELECT
+    product_id,
+    product_name,
+    list_price
+FROM production.products
+WHERE product_id NOT IN
+(
+    SELECT product_id
+    FROM sales.order_items
+    WHERE product_id IS NOT NULL
+);
 
 
 
@@ -192,9 +433,37 @@
 -- ============================================================
 
 -- Part a:
+SELECT
+    AVG(CAST(order_count AS DECIMAL(10, 2))) AS average_orders,
+    MIN(order_count) AS minimum_orders,
+    MAX(order_count) AS maximum_orders
+FROM
+(
+    SELECT
+        st.staff_id,
+        COUNT(o.order_id) AS order_count
+    FROM sales.staffs AS st
+    LEFT JOIN sales.orders AS o
+        ON st.staff_id = o.staff_id
+    GROUP BY st.staff_id
+) AS staff_order_counts;
 
 
 -- Part b:
+SELECT
+    AVG(CAST(order_count AS DECIMAL(10, 2))) AS average_orders,
+    MIN(order_count) AS minimum_orders,
+    MAX(order_count) AS maximum_orders
+FROM
+(
+    SELECT
+        st.staff_id,
+        COUNT(o.order_id) AS order_count
+    FROM sales.staffs AS st
+    LEFT JOIN sales.orders AS o
+        ON st.staff_id = o.staff_id
+    GROUP BY st.staff_id
+) AS staff_order_counts;
 
 
 
@@ -213,12 +482,54 @@
 -- ============================================================
 
 -- Part a:
+SELECT
+    p.product_id,
+    p.product_name,
+    p.list_price,
+    COALESCE(
+        (
+            SELECT SUM(oi.quantity)
+            FROM sales.order_items AS oi
+            WHERE oi.product_id = p.product_id
+        ),
+        0
+    ) AS units_sold
+FROM production.products AS p
+ORDER BY units_sold DESC;
+
 
 
 -- Part b:
+SELECT
+    o.order_id,
+    o.order_date,
+    (
+        SELECT COUNT(*)
+        FROM sales.order_items AS oi
+        WHERE oi.order_id = o.order_id
+    ) AS item_count,
+    (
+        SELECT MAX(oi.list_price)
+        FROM sales.order_items AS oi
+        WHERE oi.order_id = o.order_id
+    ) AS max_item_price
+FROM sales.orders AS o
+ORDER BY o.order_id;
+
 
 
 -- Part c:
+SELECT
+    product_id,
+    product_name,
+    list_price,
+    list_price -
+    (
+        SELECT AVG(list_price)
+        FROM production.products
+    ) AS price_difference
+FROM production.products
+ORDER BY price_difference DESC;
 
 
 
@@ -234,3 +545,59 @@
 -- ============================================================
 
 -- Write your query below:
+SELECT
+    c.customer_id,
+    c.first_name,
+    c.last_name,
+
+    COALESCE(
+        SUM(oi.quantity * oi.list_price * (1 - oi.discount)),
+        0
+    ) AS total_spent
+
+FROM sales.customers AS c
+
+LEFT JOIN sales.orders AS o
+    ON c.customer_id = o.customer_id
+
+LEFT JOIN sales.order_items AS oi
+    ON o.order_id = oi.order_id
+
+GROUP BY
+    c.customer_id,
+    c.first_name,
+    c.last_name
+
+HAVING
+    COALESCE(
+        SUM(oi.quantity * oi.list_price * (1 - oi.discount)),
+        0
+    ) >
+    (SELECT AVG(customer_totals.total_spent)
+        FROM
+        ( SELECT
+                c2.customer_id,
+
+                COALESCE(
+                    SUM(
+                        oi2.quantity *
+                        oi2.list_price *
+                        (1 - oi2.discount)
+                    ),
+                    0
+                ) AS total_spent
+
+            FROM sales.customers AS c2
+
+            LEFT JOIN sales.orders AS o2
+                ON c2.customer_id = o2.customer_id
+
+            LEFT JOIN sales.order_items AS oi2
+                ON o2.order_id = oi2.order_id
+
+            GROUP BY c2.customer_id
+
+        ) AS customer_totals
+    )
+
+ORDER BY total_spent DESC;
